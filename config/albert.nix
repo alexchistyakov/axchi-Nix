@@ -1,4 +1,4 @@
-{ lib, config, pkgs, username, host, ... }:
+{ lib, config, pkgs, username, host, riceName, ... }:
 # Albert launcher (https://albertlauncher.github.io/) writes its config to
 # ~/.config/albert/config as a Qt-style INI file. Home-manager has no
 # dedicated module, so we render the INI ourselves and link it into place.
@@ -12,7 +12,7 @@
 # The Nix file is the source of truth.
 let
   variables = import ../hosts/${host}/variables.nix;
-  rice = import ../rice { inherit lib config username pkgs variables; };
+  rice = import ../rice { inherit lib config username pkgs variables riceName; };
   inherit (config.home) homeDirectory;
 in
 {

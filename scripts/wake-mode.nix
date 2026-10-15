@@ -2,7 +2,7 @@
 
 pkgs.writeShellScriptBin "wake-mode" ''
   # Turn display back on
-  hyprctl dispatch dpms on
+  hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
   
   # Restore RGB profile if it exists
   if [ -f ~/.config/OpenRGB/before-sleep.orp ]; then

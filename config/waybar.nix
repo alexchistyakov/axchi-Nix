@@ -4,18 +4,19 @@
   host,
   config,
   username,
-  variables,
+  riceName,
   ...
 }:
 
 let
   betterTransition = "all 0.3s cubic-bezier(.55,-0.68,.48,1.682)";
-  inherit (import ../hosts/${host}/variables.nix) 
+  variables = import ../hosts/${host}/variables.nix;
+  inherit (variables)
     clock24h
     terminal
     displayBattery;
   # Import the rice configuration to get the opacity
-  rice = import ../rice { inherit lib config username pkgs variables; };
+  rice = import ../rice { inherit lib config username pkgs variables riceName; };
 in
 with lib;
 {
@@ -30,9 +31,7 @@ with lib;
         modules-center = [ "hyprland/window" ];
         modules-left = [
           #"custom/startmenu"
-          "custom/exit"
-          "custom/sleep"
-          "idle_inhibitor"
+          "custom/power"
           "hyprland/workspaces"
         ];
         modules-right = [
@@ -50,8 +49,8 @@ with lib;
             active = " ";
             urgent = " ";
           };
-          on-scroll-up = "hyprctl dispatch workspace e+1";
-          on-scroll-down = "hyprctl dispatch workspace e-1";
+          on-scroll-up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'";
+          on-scroll-down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'";
         };
         "clock" = {
           format = if clock24h == true then ''{:L%H:%M} '' else ''{:L%I:%M %p} '';
@@ -143,16 +142,11 @@ with lib;
           };
           on-click = "pavucontrol";
         };
-        "custom/exit" = {
-          tooltip = false;
-          format = "";
-          on-click = "hyprlock";
-        };
-        "custom/sleep" = {
+        "custom/power" = {
           tooltip = true;
-          tooltip-format = "Sleep mode (screen & LEDs off)";
-          format = "󰒲";
-          on-click = "sleep-mode";
+          tooltip-format = "Power menu";
+          format = " ⏻";
+          on-click = "departure toggle";
         };
         "custom/startmenu" = {
           tooltip = false;
@@ -163,14 +157,6 @@ with lib;
           tooltip = false;
           format = "󱕴";
           on-click = "sleep 0.1 && list-hypr-bindings";
-        };
-        "idle_inhibitor" = {
-          format = "{icon}";
-          format-icons = {
-            activated = "";
-            deactivated = "";
-          };
-          tooltip = "true";
         };
         "custom/notification" = {
           tooltip = false;
@@ -270,17 +256,6 @@ with lib;
           margin-left: 7px;
         }
 
-        #idle_inhibitor {
-          background: rgba(0,0,0,0);
-          font-weight: bold;
-          margin: 4px 0px;
-          margin-right: 10px;
-          margin-left: 5px;
-          color: #FFFFFF;
-        }
-        #idle_inhibitor.active {
-          color: rgba(117,207,255,1);
-        }
         #custom-startmenu {
           font-size: 28px;
           background: rgba(16,16,16,0.3);
@@ -326,12 +301,14 @@ with lib;
           font-size:14px;
           color:#FFFFFF;
         }
-        #custom-exit, #custom-sleep {
-          margin-right: 8px;
+        #custom-power {
+          font-size: 16px;
+          color: #FFFFFF;
+          margin-right: 10px;
           margin-left: 5px;
         }
-        #custom-exit:hover, #custom-sleep:hover {
-          color: rgba(153,213,255,1);
+        #custom-power:hover {
+          color: rgba(255,120,120,1);
         }
         #bluetooth, #bluetooth.on, #bluetooth.connected {
           font-size: 14px;

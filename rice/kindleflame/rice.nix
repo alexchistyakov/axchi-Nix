@@ -149,56 +149,58 @@ in
       shadow = {
         enabled = true;
         range = 30;
-        render_power = 20;
+        render_power = 4; # max accepted by Hyprland
         color = "0x11000000";
       };
     };
 
-    layerrule = [];
+    # hl.layer_rule({ ... }) entries
+    layer_rule = [];
 
-    windowrule = [
-      "opacity 0.9 0.7, match:class ^(google-chrome-stable)$"
-      "opacity 0.7 0.62, match:class ^(thunar)$"
-      "opacity 1.0 0.9, match:class (Neovide)"
-      "dim_around on, match:title (Albert)"
+    # hl.window_rule({ ... }) entries
+    window_rule = [
+      { match.class = "^(google-chrome-stable)$"; opacity = "0.9 0.7"; }
+      { match.class = "^(thunar)$"; opacity = "0.7 0.62"; }
+      { match.class = "(Neovide)"; opacity = "1.0 0.9"; }
+      { match.title = "(Albert)"; dim_around = true; }
     ];
 
-    animations = {
-      enabled = true;
-      bezier = [
-        "linear, 0, 0, 1, 1"
-        "md3_standard, 0.2, 0, 0, 1"
-        "md3_decel, 0.05, 0.7, 0.1, 1"
-        "md3_accel, 0.3, 0, 0.8, 0.15"
-        "overshot, 0.05, 0.9, 0.1, 1.1"
-        "crazyshot, 0.1, 1.5, 0.76, 0.92"
-        "hyprnostretch, 0.05, 0.9, 0.1, 1.0"
-        "fluent_decel, 0.1, 1, 0, 1"
-        "easeInOutCirc, 0.85, 0, 0.15, 1"
-        "easeOutCirc, 0, 0.55, 0.45, 1"
-        "easeOutExpo, 0.16, 1, 0.3, 1"
-        "myBezier, 0.05, 0.9, 0.1, 1.00"
-        "easeInOutQuint, 0.83, 0, 0.17, 1"
-        "easeOutQuint, 0.22, 1, 0.36, 1"
-        "wind, 0, 0.5, 0.5, 1.0"
-        "winIn, 0.1, 1.1, 0.1, 1.1"
-        "winOut, 0.3, -0.3, 0, 1"
-      ];
-      animation = [
-        "windows, 1, 3.5, wind, slide"
-        "windowsIn, 1, 6, winIn, slide"
-        "windowsOut, 1, 5, winOut, slide"
-        "windowsMove, 1, 2, wind, slide"
-        "border, 1, 12, default"
-        "fade, 1, 10, easeOutQuint"
-        "fadeDim, 1, 10, easeOutQuint"
-        "fadeSwitch, 1, 10, easeOutQuint"
-        "fadeShadow, 1, 10, easeOutQuint"
-        "workspaces, 1, 6.3831, easeOutExpo, slide"
-        #"workspaces, 1, 3.1415, easeOutCirc, slide"
-        "specialWorkspace, 1, 3, md3_decel, slidevert"
-      ];
-    };
+    # hl.curve(name, { type = "bezier", points = { {x1, y1}, {x2, y2} } })
+    curve = [
+      { _args = [ "linear" { type = "bezier"; points = [ [ 0 0 ] [ 1 1 ] ]; } ]; }
+      { _args = [ "md3_standard" { type = "bezier"; points = [ [ 0.2 0 ] [ 0 1 ] ]; } ]; }
+      { _args = [ "md3_decel" { type = "bezier"; points = [ [ 0.05 0.7 ] [ 0.1 1 ] ]; } ]; }
+      { _args = [ "md3_accel" { type = "bezier"; points = [ [ 0.3 0 ] [ 0.8 0.15 ] ]; } ]; }
+      { _args = [ "overshot" { type = "bezier"; points = [ [ 0.05 0.9 ] [ 0.1 1.1 ] ]; } ]; }
+      { _args = [ "crazyshot" { type = "bezier"; points = [ [ 0.1 1.5 ] [ 0.76 0.92 ] ]; } ]; }
+      { _args = [ "hyprnostretch" { type = "bezier"; points = [ [ 0.05 0.9 ] [ 0.1 1.0 ] ]; } ]; }
+      { _args = [ "fluent_decel" { type = "bezier"; points = [ [ 0.1 1 ] [ 0 1 ] ]; } ]; }
+      { _args = [ "easeInOutCirc" { type = "bezier"; points = [ [ 0.85 0 ] [ 0.15 1 ] ]; } ]; }
+      { _args = [ "easeOutCirc" { type = "bezier"; points = [ [ 0 0.55 ] [ 0.45 1 ] ]; } ]; }
+      { _args = [ "easeOutExpo" { type = "bezier"; points = [ [ 0.16 1 ] [ 0.3 1 ] ]; } ]; }
+      { _args = [ "myBezier" { type = "bezier"; points = [ [ 0.05 0.9 ] [ 0.1 1.00 ] ]; } ]; }
+      { _args = [ "easeInOutQuint" { type = "bezier"; points = [ [ 0.83 0 ] [ 0.17 1 ] ]; } ]; }
+      { _args = [ "easeOutQuint" { type = "bezier"; points = [ [ 0.22 1 ] [ 0.36 1 ] ]; } ]; }
+      { _args = [ "wind" { type = "bezier"; points = [ [ 0 0.5 ] [ 0.5 1.0 ] ]; } ]; }
+      { _args = [ "winIn" { type = "bezier"; points = [ [ 0.1 1.1 ] [ 0.1 1.1 ] ]; } ]; }
+      { _args = [ "winOut" { type = "bezier"; points = [ [ 0.3 (-0.3) ] [ 0 1 ] ]; } ]; }
+    ];
+
+    # hl.animation({ leaf, enabled, speed, bezier, style })
+    animation = [
+      { leaf = "windows"; enabled = true; speed = 3.5; bezier = "wind"; style = "slide"; }
+      { leaf = "windowsIn"; enabled = true; speed = 6; bezier = "winIn"; style = "slide"; }
+      { leaf = "windowsOut"; enabled = true; speed = 5; bezier = "winOut"; style = "slide"; }
+      { leaf = "windowsMove"; enabled = true; speed = 2; bezier = "wind"; style = "slide"; }
+      { leaf = "border"; enabled = true; speed = 12; bezier = "default"; }
+      { leaf = "fade"; enabled = true; speed = 10; bezier = "easeOutQuint"; }
+      { leaf = "fadeDim"; enabled = true; speed = 10; bezier = "easeOutQuint"; }
+      { leaf = "fadeSwitch"; enabled = true; speed = 10; bezier = "easeOutQuint"; }
+      { leaf = "fadeShadow"; enabled = true; speed = 10; bezier = "easeOutQuint"; }
+      { leaf = "workspaces"; enabled = true; speed = 6.3831; bezier = "easeOutExpo"; style = "slide"; }
+      #{ leaf = "workspaces"; enabled = true; speed = 3.1415; bezier = "easeOutCirc"; style = "slide"; }
+      { leaf = "specialWorkspace"; enabled = true; speed = 3; bezier = "md3_decel"; style = "slidevert"; }
+    ];
 
     general = {
       gaps_in = 6;
@@ -206,8 +208,16 @@ in
       border_size = 0;
       layout = "dwindle";
       resize_on_border = true;
-      "col.active_border" = "rgb(${config.stylix.base16Scheme.base08}) rgb(${config.stylix.base16Scheme.base0C}) 45deg";
-      "col.inactive_border" = "rgb(${config.stylix.base16Scheme.base01})";
+      col = {
+        active_border = {
+          colors = [
+            "rgb(${config.stylix.base16Scheme.base08})"
+            "rgb(${config.stylix.base16Scheme.base0C})"
+          ];
+          angle = 45;
+        };
+        inactive_border = "rgb(${config.stylix.base16Scheme.base01})";
+      };
     };
   };
   # GDM Styling 
@@ -267,7 +277,9 @@ in
       wallpaper = [
         {
           monitor = "";
-          path = "${toString wallpaperPath}";
+          # Interpolate the path directly (not via toString) so the wallpaper
+          # is copied to its own store path and kept alive across GC.
+          path = "${wallpaperPath}";
         }
       ];
     };

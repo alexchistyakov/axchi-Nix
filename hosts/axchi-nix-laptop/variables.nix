@@ -4,8 +4,9 @@
   gitEmail = "ax.chistyakov@gmail.com";
 
   # Hyprland Settings
+  # Each entry becomes an hl.monitor({ ... }) call.
   extraMonitorSettings = [
-    "eDP-1,3840x2400@59.99Hz, 0x1080,1.333333"
+    { output = "eDP-1"; mode = "3840x2400@59.99"; position = "0x1080"; scale = 1.333333; }
   ];
 
   # Waybar Settings

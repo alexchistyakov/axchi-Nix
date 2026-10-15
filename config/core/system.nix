@@ -6,12 +6,13 @@
   host,
   inputs,
   options,
+  riceName,
   ...
 }:
 let
   variables = import ../../hosts/${host}/variables.nix;
   inherit (variables) keyboardLayout;
-  rice = import ../../rice { inherit lib config username pkgs variables; };
+  rice = import ../../rice { inherit lib config username pkgs variables riceName; };
 in
 {
   imports = [
@@ -56,7 +57,10 @@ in
         useOSProber = true;
         efiSupport = true;
         theme = rice.grub.theme;
-        gfxmodeEfi = "1920x1080, auto";
+        # Comma-separated with no spaces — GRUB fails to parse the mode list
+        # otherwise and falls back to the firmware's native (4K) mode, which
+        # the 1080p top screen can't display.
+        gfxmodeEfi = "1920x1080,auto";
         font = rice.grub.font;
         fontSize = rice.grub.fontSize;
       };
@@ -187,6 +191,7 @@ in
       package = pkgs.mariadb;
     };
     blueman.enable = true;
+    tailscale.enable = true;
   };
 
   systemd.services.flatpak-repo = {

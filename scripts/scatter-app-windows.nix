@@ -52,10 +52,10 @@ pkgs.writeShellScriptBin "scatter-app-windows" ''
 
   for addr in "''${addresses[@]}"; do
     ws_id=$(new_workspace_on_monitor)
-    hyprctl dispatch focuswindow "address:$addr"
-    hyprctl dispatch movetoworkspacesilent "$ws_id"
+    hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })"
+    hyprctl dispatch "hl.dsp.window.move({ workspace = $ws_id, follow = false })"
   done
 
-  hyprctl dispatch workspace "$ws_id"
+  hyprctl dispatch "hl.dsp.focus({ workspace = $ws_id })"
   notify-send -t 2500 "Hyprland" "Scattered ''${#addresses[@]} $class window(s) from this workspace"
 ''

@@ -4,6 +4,7 @@
   host,
   config,
   pkgs,
+  riceName,
   ...
 }:
 
@@ -14,8 +15,48 @@ let
     terminal
     extraMonitorSettings
     keyboardLayout;
-  rice = import ../rice { inherit lib config username pkgs variables; };
+  rice = import ../rice { inherit lib config username pkgs variables riceName; };
   modifier = "SUPER";
+
+  # Hyprland >= 0.57 only reads a Lua config. home-manager renders every
+  # `settings.<name>` entry as an `hl.<name>(...)` call; `_args` entries become
+  # multi-argument calls and `mkLuaInline` values are emitted as raw Lua.
+  lua = lib.generators.mkLuaInline;
+  toLua = lib.generators.toLua { };
+
+  # hl.bind(keys, dispatcher[, opts])
+  bind = keys: dispatcher: { _args = [ keys (lua dispatcher) ]; };
+  bindWith = opts: keys: dispatcher: { _args = [ keys (lua dispatcher) opts ]; };
+  mouseBind = bindWith { mouse = true; };
+
+  exec = cmd: "hl.dsp.exec_cmd(${toLua cmd})";
+  focusWorkspace = ws: "hl.dsp.focus({ workspace = ${toLua ws} })";
+  moveToWorkspace = ws: "hl.dsp.window.move({ workspace = ${toLua ws} })";
+  focusDir = dir: "hl.dsp.focus({ direction = ${toLua dir} })";
+  moveDir = dir: "hl.dsp.window.move({ direction = ${toLua dir} })";
+
+  mod = keys: "${modifier} + ${keys}";
+
+  # hl.env(name, value)
+  env = name: value: { _args = [ name value ]; };
+
+  # Window-rule move/size expressions are evaluated with muParser, so the old
+  # `70% 5%` and `onscreen cursor` shorthands become arithmetic over
+  # monitor_w/h, window_w/h and cursor_x/y. Each axis must not contain spaces.
+  atCursorOnscreen = "min(max(cursor_x,0),monitor_w-window_w) min(max(cursor_y,0),monitor_h-window_h)";
+
+  workspaceKeys = [ "1" "2" "3" "4" "5" "6" "7" "8" "9" "0" ];
+  workspaceOf = key: if key == "0" then 10 else lib.toInt key;
+  directionKeys = {
+    left = "left";
+    right = "right";
+    up = "up";
+    down = "down";
+    h = "left";
+    l = "right";
+    k = "up";
+    j = "down";
+  };
 in
 with lib;
 {
@@ -23,244 +64,253 @@ with lib;
     enable = true;
     xwayland.enable = true;
     systemd.enable = true;
-    configType = "hyprlang";
+    configType = "lua";
 
     settings = {
       # Environment variables
       env = [
-        "NIXOS_OZONE_WL,1"
-        "NIXPKGS_ALLOW_U4FREE,1"
-        #"LIBVA_DRIVER_NAME,nvidia"
-        "XDG_SESSION_TYPE,wayland"
-        #"GBM_BACKEND,nvidia-drm"
-        "NVD_BACKEND,direct"
-        #"__GLX_VENDOR_LIBRARY_NAME,nvidia"
-        "__GL_GSYNC_ALLOWED,1"
-        "__GL_VRR_ALLOWED,1"
-        "XCURSOR_SIZE,24"
-        "XDG_CURRENT_DESKTOP,Hyprland"
-        "GDK_BACKEND,wayland,x11"
-        "CLUTTER_BACKEND,wayland"
-        "QT_QPA_PLATFORM,wayland;xcb"
-        "QT_WAYLAND_DISABLE_WINDOWDECORATION,1"
-        "QT_AUTO_SCREEN_SCALE_FACTOR,1"
-        "SDL_VIDEODRIVER,wayland"
-        "ELECTRON_OZONE_PLATFORM_HINT,auto"
-        "MOZ_ENABLE_WAYLAND,1"
-        "__GL_THREADED_OPTIMIZATIONS,1"
+        (env "NIXOS_OZONE_WL" "1")
+        (env "NIXPKGS_ALLOW_U4FREE" "1")
+        #(env "LIBVA_DRIVER_NAME" "nvidia")
+        (env "XDG_SESSION_TYPE" "wayland")
+        #(env "GBM_BACKEND" "nvidia-drm")
+        (env "NVD_BACKEND" "direct")
+        #(env "__GLX_VENDOR_LIBRARY_NAME" "nvidia")
+        (env "__GL_GSYNC_ALLOWED" "1")
+        (env "__GL_VRR_ALLOWED" "1")
+        (env "XCURSOR_SIZE" "24")
+        (env "XDG_CURRENT_DESKTOP" "Hyprland")
+        (env "GDK_BACKEND" "wayland,x11")
+        (env "CLUTTER_BACKEND" "wayland")
+        (env "QT_QPA_PLATFORM" "wayland;xcb")
+        (env "QT_WAYLAND_DISABLE_WINDOWDECORATION" "1")
+        (env "QT_AUTO_SCREEN_SCALE_FACTOR" "1")
+        (env "SDL_VIDEODRIVER" "wayland")
+        (env "ELECTRON_OZONE_PLATFORM_HINT" "auto")
+        (env "MOZ_ENABLE_WAYLAND" "1")
+        (env "__GL_THREADED_OPTIMIZATIONS" "1")
       ];
 
-      # Startup commands
-      exec-once = [
-        "hyprlock"
-        "dbus-update-activation-environment --systemd --all"
-        "systemctl --user import-environment QT_QPA_PLATFORMTHEME WAYLAND_DISPLAY XDG_CURRENT_DESKTOP"
-        "waybar"
-        "dunst"
-        "nm-applet --indicator"
-        "lxqt-policykit-agent"
-        "albert"
-        "hyprpaper"
-      ];
-
-      general = rice.hyprland.general;
-
-      input = {
-        kb_layout = keyboardLayout;
-        kb_options = [
-          "grp:alt_shift_toggle"
-          "caps:super"
+      # Startup commands (replaces exec-once)
+      on = {
+        _args = [
+          "hyprland.start"
+          (lua ''
+            function()
+              hl.exec_cmd("hyprlock")
+              hl.exec_cmd("dbus-update-activation-environment --systemd --all")
+              hl.exec_cmd("systemctl --user import-environment QT_QPA_PLATFORMTHEME WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
+              hl.exec_cmd("waybar")
+              hl.exec_cmd("dunst")
+              hl.exec_cmd("nm-applet --indicator")
+              hl.exec_cmd("lxqt-policykit-agent")
+              hl.exec_cmd("albert")
+              hl.exec_cmd("hyprpaper")
+              hl.exec_cmd("departure daemon")
+              hl.exec_cmd("fix-monitor-transforms")
+            end'')
         ];
-        follow_mouse = 1;
-        touchpad = {
-          natural_scroll = false;
-          disable_while_typing = true;
-          scroll_factor = 0.6;
+      };
+
+      # Monitor configuration
+      monitor = extraMonitorSettings;
+
+      config = {
+        general = rice.hyprland.general;
+        decoration = rice.hyprland.decoration;
+        animations.enabled = true;
+
+        input = {
+          kb_layout = keyboardLayout;
+          kb_options = "grp:alt_shift_toggle,caps:super";
+          follow_mouse = 1;
+          touchpad = {
+            natural_scroll = false;
+            disable_while_typing = true;
+            scroll_factor = 0.6;
+          };
+          sensitivity = 0.9;
+          accel_profile = "flat";
         };
-        sensitivity = 0.9;
-        accel_profile = "flat";
+
+        cursor = {
+          no_hardware_cursors = false;
+          use_cpu_buffer = true;
+        };
+
+        xwayland = {
+          force_zero_scaling = false;
+          use_nearest_neighbor = true;
+        };
+
+        misc = {
+          initial_workspace_tracking = 0;
+          mouse_move_enables_dpms = true;
+          key_press_enables_dpms = true;
+          disable_splash_rendering = true;
+          disable_hyprland_logo = true;
+          vrr = 1;
+        };
       };
 
-      cursor = {
-        no_hardware_cursors = false;
-        use_cpu_buffer = true;
-      };
+      curve = rice.hyprland.curve;
+      animation = rice.hyprland.animation;
 
-      xwayland = {
-        force_zero_scaling = false;
-        use_nearest_neighbor = true;
-      };
+      window_rule = rice.hyprland.window_rule ++ [
+        { match.class = "^(steam)$"; center = true; }
+        { match.class = "^(nm-connection-editor)$"; float = true; }
+        { match.class = "^(blueman-manager)$"; float = true; }
+        { match.class = "^(swayimg)$"; float = true; }
+        { match.class = "^(vlc)$"; float = true; }
+        { match.class = "^(Viewnior)$"; float = true; }
+        { match.class = "^(pavucontrol)$"; float = true; }
+        { match.class = "^(nwg-look)$"; float = true; }
+        { match.class = "^(qt5ct)$"; float = true; }
+        { match.class = "^(mpv)$"; float = true; }
+        { match.class = "^(zoom)$"; float = true; }
+        {
+          match.title = "(VNC Viewer: Connection Details)";
+          dim_around = true;
+          center = true;
+          stay_focused = true;
+        }
+        {
+          match.title = "(VNC authentication)";
+          dim_around = true;
+          center = true;
+          stay_focused = true;
+        }
+        {
+          match = { class = "^(steam)$"; title = "^()$"; };
+          stay_focused = true;
+          min_size = "1 1";
+        }
+        { match.title = "(Albert)"; xray = true; no_dim = true; }
+        { match.title = "^(Albert)$"; no_shadow = true; }
+        { match.class = "^(swaync)$"; opacity = "1.0 1.0"; }
+        { match.class = "^(Dunst)$"; rounding = 15; no_shadow = false; }
+        {
+          match.class = "(nmtui)";
+          float = true;
+          move = "monitor_w*0.7 monitor_h*0.05";
+          size = "monitor_w*0.25 monitor_h*0.4";
+        }
+        {
+          match = { class = "^(.virt-manager-wrapped)$"; title = "^(Virtual Machine Manager)$"; };
+          float = true;
+          size = "516 449";
+          move = "monitor_w*0.41 40";
+        }
+        {
+          match = { class = "^(virt-viewer)$"; title = "^(MicroWin11 on QEMU/KVM)$"; };
+          fullscreen = true;
+        }
 
-      windowrule = rice.hyprland.windowrule ++ [
-        "center on, match:class ^(steam)$"
-        "float on, match:class ^(nm-connection-editor)$"
-        "float on, match:class ^(blueman-manager)$"
-        "float on, match:class ^(swayimg)$"
-        "float on, match:class ^(vlc)$"
-        "float on, match:class ^(Viewnior)$"
-        "float on, match:class ^(pavucontrol)$"
-        "float on, match:class ^(nwg-look)$"
-        "float on, match:class ^(qt5ct)$"
-        "float on, match:class ^(mpv)$"
-        "float on, match:class ^(zoom)$"
-        "float on, match:class (nmtui)"
-        "dim_around on, match:title (VNC Viewer: Connection Details)"
-        "dim_around on, match:title (VNC authentication)"
-        
-        "center on, match:title (VNC Viewer: Connection Details)"
-        "center on, match:title (VNC authentication)"
-        "stay_focused on, match:title ^()$, match:class ^(steam)$"
-        "stay_focused on, match:title (VNC Viewer: Connection Details)"
-        "stay_focused on, match:title (VNC authentication)"
-        "min_size 1 1, match:title ^()$, match:class ^(steam)$"
-        "xray on, match:title (Albert)"
-        "no_dim on, match:title (Albert)"
-        "opacity 1.0 1.0, match:class ^(swaync)$"
-        "rounding 15, match:class ^(Dunst)$"
-        "no_shadow off, match:class ^(Dunst)$"
-        "float on, match:class (nmtui)"
-        "move 70% 5%, match:class (nmtui)"
-        "size 25% 40%, match:class (nmtui)"
-        "float on, match:class ^(.virt-manager-wrapped)$, match:title ^(Virtual Machine Manager)$"
-        "size 516 449, match:class ^(.virt-manager-wrapped)$, match:title ^(Virtual Machine Manager)$"
-        "move 41% 40, match:class ^(.virt-manager-wrapped)$, match:title ^(Virtual Machine Manager)$"
-        "fullscreen on, match:class ^(virt-viewer)$, match:title ^(MicroWin11 on QEMU/KVM)$"
-        "no_shadow on, match:title ^(Albert)$"
-        
         # Fix for Steam dropdowns
-        "stay_focused on, match:class ^(steam)$, match:title ^((?!Steam).)*$"
-        
+        { match = { class = "^(steam)$"; title = "^((?!Steam).)*$"; }; stay_focused = true; }
+
         # Fix for app popups to stay at cursor
-        "move onscreen cursor, match:class ^(xdg-desktop-portal)$"
-        "move onscreen cursor, match:class ^(xdg-desktop-portal-gtk)$"
-        "move onscreen cursor, match:class ^(.*?)(.exe)$"
+        { match.class = "^(xdg-desktop-portal)$"; move = atCursorOnscreen; }
+        { match.class = "^(xdg-desktop-portal-gtk)$"; move = atCursorOnscreen; }
+        { match.class = "^(.*?)(.exe)$"; move = atCursorOnscreen; }
       ];
 
-      # Gestures (new syntax as of Hyprland 0.51)
+      layer_rule = rice.hyprland.layer_rule ++ [
+        #{ match.namespace = "waybar"; blur = true; }
+        {
+          match.namespace = "notifications";
+          animation = "slidefade 80%";
+          blur = true;
+          ignore_alpha = 0.5;
+        }
+        {
+          match.namespace = "departure";
+          blur = true;
+          ignore_alpha = 0.5;
+        }
+        #{ match.namespace = "notifications"; xray = true; }
+      ];
+
+      # Gestures
       # 2-finger drag = move active window (mirrors SUPER + left-click drag).
       # 3-finger drag = resize active window (mirrors SUPER + right-click drag).
       gesture = [
-        "4, horizontal, workspace"
-        "2, swipe, move"
-        "3, swipe, resize"
+        { fingers = 4; direction = "horizontal"; action = "workspace"; }
+        { fingers = 2; direction = "swipe"; action = "move"; }
+        { fingers = 3; direction = "swipe"; action = "resize"; }
       ];
-
-      misc = {
-        initial_workspace_tracking = 0;
-        mouse_move_enables_dpms = true;
-        key_press_enables_dpms = true;
-        disable_splash_rendering = true;
-        disable_hyprland_logo = true;
-        vrr = true;
-      };
 
       # Keybinds
       bind = [
-        "${modifier},Return,exec,${terminal}"
-        "${modifier},SPACE,exec,albert toggle"
-        "${modifier}SHIFT,W,exec,web-search"
-        "${modifier},W,exec,hyprctl dispatch workspace empty && virt-viewer -f -c qemu:///system MicroWin11"
-        "${modifier}ALT,W,exec,wallsetter"
-        "${modifier}SHIFT,N,movetoworkspace,empty"
-        "${modifier},B,exec,${browser}"
-        "${modifier},S,exec,screenshootin"
-        "${modifier},D,exec,discord"
-        "${modifier},O,exec,obs"
-        "${modifier},C,exec,hyprpicker -a"
-        "${modifier},G,exec,gimp"
-        "${modifier},Z,exec,steam"
-        "${modifier}SHIFT,G,exec,godot4"
-        "${modifier},E,exec,thunar"
-        "${modifier},M,exec,spotify"
-        "${modifier},V,exec,vncviewer"
-        "${modifier},Q,killactive,"
-        "${modifier},P,pseudo,"
-        "${modifier}SHIFT,J,layoutmsg,togglesplit"
-        "${modifier},F,fullscreen,"
-        "${modifier},T,togglefloating,"
-        "${modifier}SHIFT,C,exit,"
-        "${modifier}SHIFT,left,movewindow,l"
-        "${modifier}SHIFT,right,movewindow,r"
-        "${modifier}SHIFT,up,movewindow,u"
-        "${modifier}SHIFT,down,movewindow,d"
-        "${modifier}SHIFT,h,movewindow,l"
-        "${modifier}SHIFT,l,movewindow,r"
-        "${modifier}SHIFT,k,movewindow,u"
-        "${modifier}SHIFT,j,movewindow,d"
-        "${modifier},left,movefocus,l"
-        "${modifier},right,movefocus,r"
-        "${modifier},up,movefocus,u"
-        "${modifier},down,movefocus,d"
-        "${modifier},h,movefocus,l"
-        "${modifier},l,movefocus,r"
-        "${modifier},k,movefocus,u"
-        "${modifier},j,movefocus,d"
-        "${modifier},1,workspace,1"
-        "${modifier},2,workspace,2"
-        "${modifier},3,workspace,3"
-        "${modifier},4,workspace,4"
-        "${modifier},5,workspace,5"
-        "${modifier},6,workspace,6"
-        "${modifier},7,workspace,7"
-        "${modifier},8,workspace,8"
-        "${modifier},9,workspace,9"
-        "${modifier},0,workspace,10"
-        "${modifier}SHIFT,SPACE,movetoworkspace,special"
-        "${modifier}SHIFT,1,movetoworkspace,1"
-        "${modifier}SHIFT,2,movetoworkspace,2"
-        "${modifier}SHIFT,3,movetoworkspace,3"
-        "${modifier}SHIFT,4,movetoworkspace,4"
-        "${modifier}SHIFT,5,movetoworkspace,5"
-        "${modifier}SHIFT,6,movetoworkspace,6"
-        "${modifier}SHIFT,7,movetoworkspace,7"
-        "${modifier}SHIFT,8,movetoworkspace,8"
-        "${modifier}SHIFT,9,movetoworkspace,9"
-        "${modifier}SHIFT,0,movetoworkspace,10"
-        "${modifier}CONTROL,right,workspace,e+1"
-        "${modifier}CONTROL,left,workspace,e-1"
-        "${modifier},mouse_down,workspace,e+1"
-        "${modifier},mouse_up,workspace,e-1"
-        "${modifier},TAB,workspace,m+1"
-        "${modifier}SHIFT,Tab,workspace,m-1"
-        "${modifier},N,workspace,empty"
-        "${modifier}ALT,N,exec,new-workspace-on-monitor"
-        "${modifier}ALT SHIFT,N,exec,move-to-empty-workspace"
-        "${modifier}ALT SHIFT,Return,exec,scatter-app-windows"
-        "${modifier}ALT SHIFT,SPACE,exec,scatter-app-to-empty-monitors"
-        "ALT,Tab,cyclenext"
-        "ALT,Tab,bringactivetotop"
-        ",XF86AudioRaiseVolume,exec,wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"
-        ",XF86AudioLowerVolume,exec,wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
-        ",XF86AudioMute,exec,wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
-        ",XF86AudioPlay,exec,playerctl play-pause"
-        ",XF86AudioPause,exec,playerctl play-pause"
-        ",XF86AudioNext,exec,playerctl next"
-        ",XF86AudioPrev,exec,playerctl previous"
-        ",XF86MonBrightnessDown,exec,brightnessctl set 5%-"
-        ",XF86MonBrightnessUp,exec,brightnessctl set +5%"
-      ];
+        (bind (mod "Return") (exec terminal))
+        (bind (mod "SPACE") (exec "albert toggle"))
+        (bind (mod "SHIFT + W") (exec "web-search"))
+        (bind (mod "W") ''
+          function()
+            hl.dispatch(${focusWorkspace "empty"})
+            hl.dispatch(${exec "virt-viewer -f -c qemu:///system MicroWin11"})
+          end'')
+        (bind (mod "ALT + W") (exec "wallsetter"))
+        (bind (mod "SHIFT + N") (moveToWorkspace "empty"))
+        (bind (mod "B") (exec browser))
+        (bind (mod "S") (exec "screenshootin"))
+        (bind (mod "D") (exec "discord"))
+        (bind (mod "O") (exec "obs"))
+        (bind (mod "C") (exec "hyprpicker -a"))
+        (bind (mod "G") (exec "gimp"))
+        (bind (mod "Z") (exec "steam"))
+        (bind (mod "SHIFT + G") (exec "godot4"))
+        (bind (mod "SHIFT + escape") (exec "departure toggle"))
+        (bind (mod "E") (exec "thunar"))
+        (bind (mod "M") (exec "spotify"))
+        (bind (mod "V") (exec "vncviewer"))
+        (bind (mod "Q") "hl.dsp.window.close()")
+        (bind (mod "P") "hl.dsp.window.pseudo()")
+        (bind (mod "SHIFT + J") ''hl.dsp.layout("togglesplit")'')
+        (bind (mod "F") "hl.dsp.window.fullscreen()")
+        (bind (mod "T") "hl.dsp.window.float()")
+        (bind (mod "SHIFT + C") "hl.dsp.exit()")
+      ]
+      # Move / focus windows with arrows and vim keys
+      ++ mapAttrsToList (key: dir: bind (mod "SHIFT + ${key}") (moveDir dir)) directionKeys
+      ++ mapAttrsToList (key: dir: bind (mod key) (focusDir dir)) directionKeys
+      # Switch to / move to workspaces 1-10
+      ++ map (key: bind (mod key) (focusWorkspace (workspaceOf key))) workspaceKeys
+      ++ map (key: bind (mod "SHIFT + ${key}") (moveToWorkspace (workspaceOf key))) workspaceKeys
+      ++ [
+        (bind (mod "SHIFT + SPACE") (moveToWorkspace "special"))
+        (bind (mod "CONTROL + right") (focusWorkspace "e+1"))
+        (bind (mod "CONTROL + left") (focusWorkspace "e-1"))
+        (bind (mod "mouse_down") (focusWorkspace "e+1"))
+        (bind (mod "mouse_up") (focusWorkspace "e-1"))
+        (bind (mod "TAB") (focusWorkspace "m+1"))
+        (bind (mod "SHIFT + Tab") (focusWorkspace "m-1"))
+        (bind (mod "N") (focusWorkspace "empty"))
+        (bind (mod "ALT + N") (exec "new-workspace-on-monitor"))
+        (bind (mod "ALT + SHIFT + N") (exec "move-to-empty-workspace"))
+        (bind (mod "ALT + SHIFT + Return") (exec "scatter-app-windows"))
+        (bind (mod "ALT + SHIFT + SPACE") (exec "scatter-app-to-empty-monitors"))
+        (bind "ALT + Tab" ''
+          function()
+            hl.dispatch(hl.dsp.window.cycle_next())
+            hl.dispatch(hl.dsp.window.bring_to_top())
+          end'')
+        (bind "XF86AudioRaiseVolume" (exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"))
+        (bind "XF86AudioLowerVolume" (exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"))
+        (bind "XF86AudioMute" (exec "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
+        (bind "XF86AudioPlay" (exec "playerctl play-pause"))
+        (bind "XF86AudioPause" (exec "playerctl play-pause"))
+        (bind "XF86AudioNext" (exec "playerctl next"))
+        (bind "XF86AudioPrev" (exec "playerctl previous"))
+        (bind "XF86MonBrightnessDown" (exec "brightnessctl set 5%-"))
+        (bind "XF86MonBrightnessUp" (exec "brightnessctl set +5%"))
 
-      bindm = [
-        "${modifier},mouse:272,movewindow"
-        "${modifier},mouse:273,resizewindow"
-      ];      # Monitor configuration
-
-      # User-defined settings coming from elsewhere
-
-      monitor = extraMonitorSettings;
-
-      animations = rice.hyprland.animations;
-      decoration = rice.hyprland.decoration;
-      layerrule = rice.hyprland.layerrule ++ [
-        #"blur,waybar"
-        "animation slidefade 80%, match:namespace notifications"
-        "blur on, match:namespace notifications"
-        "ignore_alpha 0.5, match:namespace notifications"
-        #"xray, notifications"
+        # Mouse binds (replaces bindm)
+        (mouseBind (mod "mouse:272") "hl.dsp.window.drag()")
+        (mouseBind (mod "mouse:273") "hl.dsp.window.resize()")
       ];
     };
   };
-
 
   services.hyprpaper = {
     enable = true;
@@ -271,4 +321,4 @@ with lib;
     enable = true;
     settings = lib.mkForce rice.hyprlock.settings;
   };
-} 
+}

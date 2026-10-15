@@ -9,5 +9,5 @@ pkgs.writeShellScriptBin "new-workspace-on-monitor" ''
   workspaces=$(hyprctl workspaces -j)
   target_ws=$($JQ '[.[].id] | max + 1' <<< "$workspaces")
 
-  hyprctl dispatch workspace "$target_ws"
+  hyprctl dispatch "hl.dsp.focus({ workspace = $target_ws })"
 ''

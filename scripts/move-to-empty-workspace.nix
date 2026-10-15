@@ -53,7 +53,7 @@ pkgs.writeShellScriptBin "move-to-empty-workspace" ''
 
   # Move the window first, then follow it. Switching workspace before moving leaves
   # the window behind because focus moves away from it.
-  hyprctl dispatch focuswindow "address:$win_addr"
-  hyprctl dispatch movetoworkspacesilent "$target_ws"
-  hyprctl dispatch workspace "$target_ws"
+  hyprctl dispatch "hl.dsp.focus({ window = \"address:$win_addr\" })"
+  hyprctl dispatch "hl.dsp.window.move({ workspace = $target_ws, follow = false })"
+  hyprctl dispatch "hl.dsp.focus({ workspace = $target_ws })"
 ''

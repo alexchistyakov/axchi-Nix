@@ -17,6 +17,10 @@
       url = "github:VonHeikemen/fine-cmdline.nvim";
       flake = false;
     };
+    departure = {
+      url = "github:alexchistyakov/departure";
+      flake = false;
+    };
   };
 
   outputs =
@@ -31,9 +35,15 @@
         "axchi-nix-laptop"
       ];
 
-      mkHost = host: nixpkgs.lib.nixosSystem {
+      # Every subdirectory of ./rice is a selectable rice theme
+      rices = builtins.attrNames (
+        nixpkgs.lib.filterAttrs (name: type: type == "directory") (builtins.readDir ./rice)
+      );
+
+      # riceName = null means "use the default set in rice/default.nix"
+      mkHost = host: riceName: nixpkgs.lib.nixosSystem {
         specialArgs = {
-          inherit inputs username host;
+          inherit inputs username host riceName;
         };
         modules = [
           ({ ... }: {
@@ -45,7 +55,7 @@
           home-manager.nixosModules.home-manager
           {
             home-manager.extraSpecialArgs = {
-              inherit username inputs host;
+              inherit username inputs host riceName;
             };
             home-manager.useUserPackages = true;
             home-manager.backupFileExtension = "backup";
@@ -55,7 +65,13 @@
       };
     in
     {
-      nixosConfigurations = nixpkgs.lib.genAttrs hosts mkHost;
+      # "<host>" uses the default rice; "<host>-<rice>" pins a specific one
+      nixosConfigurations = nixpkgs.lib.listToAttrs (
+        (map (host: nixpkgs.lib.nameValuePair host (mkHost host null)) hosts)
+        ++ nixpkgs.lib.concatMap (
+          host: map (rice: nixpkgs.lib.nameValuePair "${host}-${rice}" (mkHost host rice)) rices
+        ) hosts
+      );
 
       devShells.${system}.default = pkgs.mkShell {
         buildInputs = with pkgs; [

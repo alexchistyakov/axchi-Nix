@@ -57,13 +57,13 @@ pkgs.writeShellScriptBin "scatter-app-to-empty-monitors" ''
     fi
     addr="''${addresses[$i]}"
     ws="''${target_workspaces[$i]}"
-    hyprctl dispatch focuswindow "address:$addr"
-    hyprctl dispatch movetoworkspacesilent "$ws"
+    hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })"
+    hyprctl dispatch "hl.dsp.window.move({ workspace = $ws, follow = false })"
     moved=$((moved + 1))
   done
 
   last_ws="''${target_workspaces[$((moved - 1))]}"
-  hyprctl dispatch workspace "$last_ws"
+  hyprctl dispatch "hl.dsp.focus({ workspace = $last_ws })"
 
   leftover=$(( ''${#addresses[@]} - moved ))
   if [ "$leftover" -gt 0 ]; then

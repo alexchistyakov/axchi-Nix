@@ -1,8 +1,8 @@
-{ pkgs, lib, config, username, host, ... }:
+{ pkgs, lib, config, username, host, riceName, ... }:
 
 let
   variables = import ../hosts/${host}/variables.nix;
-  rice = import ../rice { inherit lib config username pkgs variables; };
+  rice = import ../rice { inherit lib config username pkgs variables riceName; };
 
   # Pull base16 hex colors from the active rice (via stylix) for use in
   # the subshell banner. Semantic mapping:
@@ -142,10 +142,26 @@ in
         fish_vi_key_bindings
         source (/etc/profiles/per-user/axchi/bin/starship init fish --print-full-init | psub)
       '';      
+      # Rebuild commands: `fr` / `fu` use the default rice from rice/default.nix;
+      # `fr <rice>` / `fu <rice>` switch to that rice (e.g. `fr arctic`).
+      functions = {
+        fr = ''
+          set -l target ${host}
+          if test (count $argv) -gt 0
+            set target ${host}-$argv[1]
+          end
+          nh os switch --hostname $target /home/${username}/axchios
+        '';
+        fu = ''
+          set -l target ${host}
+          if test (count $argv) -gt 0
+            set target ${host}-$argv[1]
+          end
+          nh os switch --hostname $target --update /home/${username}/axchios
+        '';
+      };
       shellAliases = {
         sv = "sudo nvim";
-        fr = "nh os switch --hostname ${host} /home/${username}/axchios";
-        fu = "nh os switch --hostname ${host} --update /home/${username}/axchios";
         ncg = "nix-collect-garbage --delete-old && sudo nix-collect-garbage -d && sudo /run/current-system/bin/switch-to-configuration boot";
         v = "nvim";
         cat = "bat";

@@ -14,6 +14,7 @@
     ./users.nix
     ../../config/core/system.nix
     ../../config/vm.nix
+    ../../config/webcam.nix
   ];
 
   # ===== Hardware-specific kernel modules / params =====

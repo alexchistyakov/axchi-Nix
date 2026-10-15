@@ -4,11 +4,36 @@
   config,
   pkgs,
   host,
+  inputs,
+  riceName,
   ...
 }:
 let
   variables = import ../../hosts/${host}/variables.nix;
-  rice = import ../../rice { inherit lib config username pkgs variables; };
+  rice = import ../../rice { inherit lib config username pkgs variables riceName; };
+
+  departure = pkgs.rustPlatform.buildRustPackage rec {
+    pname = "departure";
+    version = "0.1.0";
+
+    src = inputs.departure;
+
+    cargoHash = "sha256-E0adax+V1e6bmx5TYTCNHPo60r+cYE4QOLXB10lfalo=";
+
+    nativeBuildInputs = [ pkgs.pkg-config ];
+    buildInputs = [
+      pkgs.gtk4
+      pkgs.gtk4-layer-shell
+    ];
+
+    meta = {
+      description = "Flexible Wayland logout menu with Material You theming";
+      homepage = "https://github.com/mpalatsi/departure";
+      license = lib.licenses.mit;
+      platforms = lib.platforms.linux;
+      mainProgram = "departure";
+    };
+  };
 in
 {
   environment.systemPackages =
@@ -93,5 +118,10 @@ in
       uv
       openrgb-with-all-plugins
       databricks-cli
+      claude-code
+      departure
+      bitwig-studio
+      cargo
+      rustc
     ]);
 }

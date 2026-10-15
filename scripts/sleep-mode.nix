@@ -4,7 +4,7 @@ pkgs.writeShellScriptBin "sleep-mode" ''
   # Turn off display with grace period to ignore accidental mouse movements
   # Keep forcing display off for 3 seconds
   sleep 0.2
-  hyprctl dispatch dpms off
+  hyprctl dispatch 'hl.dsp.dpms({ action = "off" })'
 
   # Save current RGB profile before turning off
   mkdir -p ~/.config/OpenRGB

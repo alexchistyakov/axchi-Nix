@@ -5,12 +5,13 @@
   lib,
   host,
   inputs,
+  riceName,
   ...
 }:
 let
   variables = import ../../hosts/${host}/variables.nix;
   inherit (variables) gitUsername gitEmail;
-  rice = import ../../rice { inherit lib config username pkgs variables; };
+  rice = import ../../rice { inherit lib config username pkgs variables riceName; };
 in
 {
   # Home Manager Settings
@@ -30,6 +31,7 @@ in
     ../dunst.nix
     ../terminal.nix
     ../waybar.nix
+    ../departure.nix
     ../albert.nix
   ];
 
@@ -99,6 +101,7 @@ in
     })
     (import ../../scripts/move-to-empty-workspace.nix { inherit pkgs; })
     (import ../../scripts/new-workspace-on-monitor.nix { inherit pkgs; })
+    (import ../../scripts/fix-monitor-transforms.nix { inherit pkgs; })
     (import ../../scripts/scatter-app-windows.nix { inherit pkgs; })
     (import ../../scripts/scatter-app-to-empty-monitors.nix { inherit pkgs; })
   ];

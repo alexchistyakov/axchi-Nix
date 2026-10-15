@@ -4,13 +4,19 @@
   gitEmail = "ax.chistyakov@gmail.com";
 
   # Hyprland Settings
+  # Matched by monitor serial rather than connector name: the GPU hands out
+  # DP-1/DP-2/DP-3/HDMI-A-1 in a different order across reboots, which
+  # otherwise swaps the rotated and landscape configs onto the wrong panels.
+  # Each entry becomes an hl.monitor({ ... }) call.
   extraMonitorSettings = [
-    "HDMI-A-1,1920x1080@60.0,-1080x1201,1.0"
-    "HDMI-A-1,transform,1"
-    "DP-3,1920x1080@60.0,3840x1201,1.0"
-    "DP-3,transform,3"
-    "DP-1,1920x1080@60.0,966x0,1.0"
-    "DP-2,3840x2160@240Hz, 0x1080,1.0"
+    # Center, primary
+    { output = "desc:Samsung Electric Company Odyssey G8 HCNX101674"; mode = "3840x2160@240"; position = "0x1080"; scale = 1; transform = 0; }
+    # Above center
+    { output = "desc:Samsung Electric Company C32R50x H1AK500000"; mode = "1920x1080@60"; position = "960x0"; scale = 1; transform = 0; }
+    # Left, portrait
+    { output = "desc:Samsung Electric Company LF27T450F HCNY201361"; mode = "1920x1080@60"; position = "-1080x1201"; scale = 1; transform = 3; }
+    # Right, portrait
+    { output = "desc:Samsung Electric Company LF27T35 HCNRA17146"; mode = "1920x1080@60"; position = "3840x1201"; scale = 1; transform = 1; }
   ];
 
   # Waybar Settings
@@ -24,5 +30,5 @@
 
   # Hyprlock Settings
   hyprlockInputSize = "250, 50"; # Standard input field size
-  hyprlockMonitor = "DP-2"; # Primary desktop display
+  hyprlockMonitor = "desc:Samsung Electric Company Odyssey G8 HCNX101674"; # Primary desktop display
 }
