@@ -56,6 +56,15 @@
   };
   drivers.intel.enable = false;
 
+  # ===== Work VPN (Talkoot, Entra ID) =====
+  # Profile lives outside the repo because it contains the gateway's server secret.
+  local.azure-vpn-client = {
+    enable = true;
+    profileFile = "/home/${username}/.config/azure-vpn/talkoot.xml";
+    profileName = "talkoot.xml";
+    profileUsers = [ username ];
+  };
+
   # ===== CPU vendor microcode =====
   hardware.cpu.amd.updateMicrocode = true;
 

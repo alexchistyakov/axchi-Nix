@@ -23,7 +23,24 @@ with lib;
   # Configure & Theme Waybar
   programs.waybar = {
     enable = true;
-    package = pkgs.waybar;
+    # Waybar 0.15.0 still sends legacy `dispatch workspace N` on click, which the
+    # Lua-config Hyprland rejects. Backport Alexays/Waybar#5013 until it's released.
+    package = pkgs.waybar.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ map (p: pkgs.fetchpatch (p // {
+        # 0.15.0's scroll handler predates the hunk in workspaces.cpp; scrolling is
+        # covered by on-scroll-up/down below.
+        excludes = [ "test/*" "src/modules/hyprland/workspaces.cpp" ];
+      })) [
+        {
+          url = "https://github.com/Alexays/Waybar/commit/e17c0d9f0a73acc370df60ec8c532b1ed2385c73.patch";
+          hash = "sha256-QsPcxs6B8YPIPE3IzBuxER+12Ur+3JoshouDm/3T3xE=";
+        }
+        {
+          url = "https://github.com/Alexays/Waybar/commit/97917db59369b66ef412a87f90cfdbda3ad55225.patch";
+          hash = "sha256-hYmT4jHxRvAnljaWrsIUQB2KJ9VOSjzJUfRodfJHAH8=";
+        }
+      ];
+    });
     settings = [
       {
         layer = "top";
@@ -249,6 +266,20 @@ with lib;
         #workspaces button:hover {
             color: @textcolor1;
             background: @workspacesbackground2;
+            border-radius: 15px;
+        }
+
+        /* Same specificity as stylix's urgent rule so this one wins */
+        .modules-left #workspaces button.urgent {
+            color: #FFFFFF;
+            background-color: alpha(@base08, 0.35);
+            border-bottom: none;
+            border-radius: 5px;
+            box-shadow: inset 0 0 0 1px alpha(@base08, 0.75);
+        }
+
+        .modules-left #workspaces button.urgent:hover {
+            background-color: alpha(@base08, 0.55);
             border-radius: 15px;
         }
 

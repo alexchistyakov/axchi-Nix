@@ -115,6 +115,7 @@ in
       remmina
       gnumake
       awscli2
+      azure-cli
       uv
       openrgb-with-all-plugins
       databricks-cli
