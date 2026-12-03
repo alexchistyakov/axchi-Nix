@@ -1,15 +1,11 @@
 {
-  lib,
   username,
-  config,
   pkgs,
-  host,
-  riceName,
+  inputs,
   ...
 }:
 let
-  variables = import ../../hosts/${host}/variables.nix;
-  rice = import ../../rice { inherit lib config username pkgs variables riceName; };
+  hyprlandPkgs = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system};
 in
 {
   programs = {
@@ -18,10 +14,17 @@ in
       enable = true;
       polkitPolicyOwners = [ "${username}" ];
     };
-    starship = {
+    nh = {
       enable = true;
-      settings = rice.starship.settings;
+      flake = "/home/${username}/axchios";
+      clean = {
+        enable = true;
+        extraArgs = "--keep-since 7d --keep 5";
+      };
     };
+    nix-index-database.comma.enable = true;
+    solaar.enable = true;
+    zoom-us.enable = true;
     obs-studio = {
       enable = false;
       plugins = with pkgs.obs-studio-plugins; [
@@ -57,9 +60,15 @@ in
     };
     hyprland = {
       enable = true;
+      package = hyprlandPkgs.hyprland;
+      portalPackage = hyprlandPkgs.xdg-desktop-portal-hyprland;
       xwayland.enable = true;
     };
-    fish.enable = true;
+    fish = {
+      enable = true;
+      useBabelfish = true;
+    };
+    gamemode.enable = true;
     nix-ld = {
       enable = true;
       libraries = with pkgs; [

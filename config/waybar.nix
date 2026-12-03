@@ -13,34 +13,44 @@ let
   variables = import ../hosts/${host}/variables.nix;
   inherit (variables)
     clock24h
-    terminal
     displayBattery;
   # Import the rice configuration to get the opacity
   rice = import ../rice { inherit lib config username pkgs variables riceName; };
+  # The Mono variant squeezes icons into one cell and they draw over the following
+  # space; Propo gives them their real width so a single space separates them.
+  icon = glyph: "<span font_family='JetBrainsMono Nerd Font Propo'>${glyph}</span>";
+  bell = glyph: "<span font_family='JetBrainsMono Nerd Font Propo' size='large'>${glyph}</span>";
+
+  # Prints the state for custom/notification at start, then again each time dunst
+  # signals a change to its queue lengths or pause state.
+  dunstStatus = pkgs.writeShellApplication {
+    name = "waybar-dunst-status";
+    runtimeInputs = [ config.services.dunst.package pkgs.jq pkgs.dbus ];
+    # The single-quoted strings are a jq program and a D-Bus match rule.
+    excludeShellChecks = [ "SC2016" ];
+    text = ''
+      status() {
+        jq -nc --argjson count "$(dunstctl count history)" --argjson paused "$(dunstctl is-paused)" '
+          (if $paused then "paused" elif $count > 0 then "notification" else "none" end) as $state
+          | { text: ($count | tostring), alt: $state, class: $state,
+              tooltip: (if $paused then "Notifications paused" else "\($count) in history" end) }'
+      }
+
+      status
+      dbus-monitor --session "type='signal',path='/org/freedesktop/Notifications',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'" |
+        while read -r line; do
+          case $line in
+            *member=PropertiesChanged*) status ;;
+          esac
+        done
+    '';
+  };
 in
 with lib;
 {
   # Configure & Theme Waybar
   programs.waybar = {
     enable = true;
-    # Waybar 0.15.0 still sends legacy `dispatch workspace N` on click, which the
-    # Lua-config Hyprland rejects. Backport Alexays/Waybar#5013 until it's released.
-    package = pkgs.waybar.overrideAttrs (old: {
-      patches = (old.patches or [ ]) ++ map (p: pkgs.fetchpatch (p // {
-        # 0.15.0's scroll handler predates the hunk in workspaces.cpp; scrolling is
-        # covered by on-scroll-up/down below.
-        excludes = [ "test/*" "src/modules/hyprland/workspaces.cpp" ];
-      })) [
-        {
-          url = "https://github.com/Alexays/Waybar/commit/e17c0d9f0a73acc370df60ec8c532b1ed2385c73.patch";
-          hash = "sha256-QsPcxs6B8YPIPE3IzBuxER+12Ur+3JoshouDm/3T3xE=";
-        }
-        {
-          url = "https://github.com/Alexays/Waybar/commit/97917db59369b66ef412a87f90cfdbda3ad55225.patch";
-          hash = "sha256-hYmT4jHxRvAnljaWrsIUQB2KJ9VOSjzJUfRodfJHAH8=";
-        }
-      ];
-    });
     settings = [
       {
         layer = "top";
@@ -52,12 +62,11 @@ with lib;
           "hyprland/workspaces"
         ];
         modules-right = [
-          "custom/notification"
           "group/hardware"
           "pulseaudio"
           "bluetooth"
           "network"
-        ] ++ (if displayBattery then [ "battery" ] else []) ++ [ "clock" ];
+        ] ++ (if displayBattery then [ "battery" ] else []) ++ [ "custom/notification" "clock" ];
 
         "hyprland/workspaces" = {
           format = "{name}";
@@ -70,7 +79,7 @@ with lib;
           on-scroll-down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'";
         };
         "clock" = {
-          format = if clock24h == true then ''{:L%H:%M} '' else ''{:L%I:%M %p} '';
+          format = if clock24h == true then ''{:L%H:%M}'' else ''{:L%I:%M %p}'';
           tooltip = true;
           tooltip-format = "<big>{:%A, %d %B %Y }</big>\n<tt><small>{calendar}</small></tt>";
         };
@@ -83,16 +92,19 @@ with lib;
         };
         "memory" = {
           interval = 5;
-          format = "  {}%";
+          on-click = "stats-dropdown";
+          format = "${icon ""} {}%";
           tooltip = true;
         };
         "cpu" = {
           interval = 5;
-          format = " {usage:2}%";
+          on-click = "stats-dropdown";
+          format = "${icon ""} {usage}%";
           tooltip = true;
         };
         "disk" = {
-          format = " {free}";
+          on-click = "stats-dropdown";
+          format = "${icon ""} {free}";
           tooltip = true;
         };
         "network" = {
@@ -104,13 +116,13 @@ with lib;
             "󰤨"
           ];
           format-ethernet = "󰈀";
-          format-wifi = "󰤨  {signalStrength}% ";
-          format-disconnected = "󰤮 ";
+          format-wifi = "󰤨  {signalStrength}%";
+          format-disconnected = "󰤮";
           tooltip-format = "{ifname} via {gwaddr}";
           tooltip-format-wifi = "{essid} ({signalStrength}%)";
           tooltip-format-ethernet = "{ifname}";
           tooltip-format-disconnected = "Disconnected";
-          on-click = "${terminal} --class nmtui -e nmtui";
+          on-click = "network-dropdown";
         };
         "group/hardware" = {
           orientation = "inherit";
@@ -126,11 +138,10 @@ with lib;
           ];
         };
         "bluetooth" = {
-          format = " {status}";
+          format = "  {status}";
           format-disabled = "";
           format-off = "";
-          interval = 30;
-          on-click = "blueman-manager";
+          on-click = "bluetooth-dropdown";
           format-no-controller = "";
         };
         
@@ -145,19 +156,19 @@ with lib;
           format-source = "{volume}% ";
           format-source-muted = "";
           format-icons = {
-            headphone = " ";
-            hands-free = " ";
-            headset = "0 ";
-            phone = " ";
-            portable = " ";
-            car = " ";
+            headphone =" ";
+            hands-free =" ";
+            headset = "0";
+            phone =" ";
+            portable =" ";
+            car =" ";
             default = [
               ""
               ""
               ""
             ];
           };
-          on-click = "pavucontrol";
+          on-click = "pavu-dropdown";
         };
         "custom/power" = {
           tooltip = true;
@@ -176,18 +187,19 @@ with lib;
           on-click = "sleep 0.1 && list-hypr-bindings";
         };
         "custom/notification" = {
-          tooltip = false;
-          format = "{}";
+          tooltip = true;
+          format = "{icon}";
           format-icons = {
-            notification = "<span foreground='${rice.waybarNotificationColor}'></span>";
-            none = "";
+            notification = bell "<span foreground='${rice.waybarNotificationColor}'>󰂚</span>";
+            none = bell "󰂜";
+            paused = bell "󰂛";
           };
           return-type = "json";
-          exec-if = "which dunstctl";
-          exec = "dunstctl count | jq -R '{\"text\":\"\",\"class\":(if . == \"0\" then \"none\" else \"notification\" end)}'";
+          exec = lib.getExe dunstStatus;
+          # Only reached if dunst or the bus goes away; the script itself never exits.
+          restart-interval = 5;
           on-click = "dunstctl history-pop";
           on-click-right = "dunstctl set-paused toggle";
-          escape = true;
         };
         "battery" = {
           states = {
@@ -311,8 +323,25 @@ with lib;
         #custom-notification, #tray {
           background: rgba(0,0,0,0);
           color: #FFFFFF;
-          margin-right: 5px;
           font-size: 14px;
+        }
+
+        #memory, #disk, #cpu, #pulseaudio, #bluetooth, #network,
+        #battery, #custom-notification, #tray, #clock {
+          margin: 0px;
+          padding: 0px 8px;
+        }
+
+        /* GTK centres the label on its ink, which leaves the bell's body high */
+        #custom-notification {
+          padding-top: 2px;
+        }
+
+        /* The icon-only network glyphs draw past their advance width */
+        #network.ethernet, #network.disconnected {
+          font-size: 18px;
+          padding-top: 1px;
+          padding-right: 12px;
         }
 
         #window {
@@ -321,14 +350,7 @@ with lib;
           font-weight: bold;
         } 
 
-        #pulseaudio {
-          font-size: 14px;
-          color: #FFFFFF;
-          margin-right: 10px;
-        }
         #disk,#memory,#cpu {
-          margin:0px;
-          padding:0px 5px 0px 5px;
           font-size:14px;
           color:#FFFFFF;
         }
@@ -345,14 +367,12 @@ with lib;
           font-size: 14px;
           color: @textcolor;
           border-radius: 15px;
-          margin: 0px 5px 0px 0px;
         }
         #clock {
           font-weight: bold;
           background: rgba(0,0,0,0);
           color: #FFFFFF;
-          padding: 0px 7px 0px 0px;
-          margin-right: 8px;
+          margin-right: 12px;
         }
       ''
     ];

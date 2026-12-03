@@ -21,7 +21,7 @@ in
     alacritty = {
       enable = true;
       package = pkgs.alacritty;
-      settings = lib.mkForce rice.terminal.alacritty.settings // {
+      settings = lib.mkForce (lib.recursiveUpdate rice.terminal.alacritty.settings {
         window = {
           padding = {
             x = 4;
@@ -31,19 +31,16 @@ in
         terminal = {
           osc52 = "CopyPaste";
         };
-      };
+        env = {
+          TERM = "alacritty-direct";
+        };
+      });
     };
 
     kitty = {
       enable = true;
       package = pkgs.kitty;
       settings = lib.mkForce rice.terminal.kitty.settings;
-      extraConfig = ''
-        tab_bar_style fade
-        tab_fade 1
-        active_tab_font_style   bold
-        inactive_tab_font_style bold
-      '';
     };
 
     starship = {
@@ -51,17 +48,21 @@ in
       package = pkgs.starship;
     };
 
+    direnv = {
+      enable = true;
+      nix-direnv.enable = true;
+    };
+    zoxide.enable = true;
+    fzf.enable = true;
+    fd.enable = true;
+
     bash = {
       enable = true;
       enableCompletion = true;
       initExtra = ''
-        export TERM=alacritty-direct
         if [ -f $HOME/.bashrc-personal ]; then
           source $HOME/.bashrc-personal
         fi
-
-        # Skip the rest for non-interactive bash (scripts, `bash -c '...'`).
-        case $- in *i*) ;; *) return ;; esac
 
         # Only launch fish for top-level interactive shells.
         # Subshells from nix-shell, nix develop, conda, etc. stay in bash so
@@ -139,9 +140,8 @@ in
       enable = true;
       interactiveShellInit = ''
         # Vi mode
-        fish_vi_key_bindings
-        source (/etc/profiles/per-user/axchi/bin/starship init fish --print-full-init | psub)
-      '';      
+        set -g fish_key_bindings fish_vi_key_bindings
+      '';
       # Rebuild commands: `fr` / `fu` use the default rice from rice/default.nix;
       # `fr <rice>` / `fu <rice>` switch to that rice (e.g. `fr arctic`).
       functions = {
@@ -150,14 +150,14 @@ in
           if test (count $argv) -gt 0
             set target ${host}-$argv[1]
           end
-          nh os switch --hostname $target /home/${username}/axchios
+          nh os switch --impure --hostname $target /home/${username}/axchios
         '';
         fu = ''
           set -l target ${host}
           if test (count $argv) -gt 0
             set target ${host}-$argv[1]
           end
-          nh os switch --hostname $target --update /home/${username}/axchios
+          nh os switch --impure --hostname $target --update /home/${username}/axchios
         '';
       };
       shellAliases = {

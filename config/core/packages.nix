@@ -47,7 +47,6 @@ in
       cmatrix
       lolcat
       htop
-      lxqt.lxqt-policykit
       lm_sensors
       unzip
       unrar
@@ -69,13 +68,11 @@ in
       hyprpicker
       ninja
       brightnessctl
-      swappy
       appimage-run
       networkmanagerapplet
       yad
       inxi
       playerctl
-      nh
       nixfmt
       discord
       grim
@@ -91,21 +88,16 @@ in
       albert
       code-cursor
       google-chrome
-      fish
       tigervnc
-      hyprpaper
       hyprlang
       conda
-      alacritty
       papirus-icon-theme
       guestfs-tools
       telegram-desktop
       nodejs
       kdePackages.kolourpaint
-      solaar
-      mission-center
+      (import ../../packages/mission-center { inherit pkgs; })
       godot
-      zoom
       slack
       audacity
       zip
@@ -115,10 +107,8 @@ in
       remmina
       gnumake
       awscli2
-      azure-cli
       uv
       openrgb-with-all-plugins
-      databricks-cli
       claude-code
       departure
       bitwig-studio

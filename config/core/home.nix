@@ -12,6 +12,9 @@ let
   variables = import ../../hosts/${host}/variables.nix;
   inherit (variables) gitUsername gitEmail;
   rice = import ../../rice { inherit lib config username pkgs variables riceName; };
+  sleepMode = import ../../scripts/sleep-mode.nix { inherit pkgs; };
+  wakeMode = import ../../scripts/wake-mode.nix { inherit pkgs; };
+  lockCmd = "${pkgs.procps}/bin/pidof hyprlock || ${lib.getExe config.programs.hyprlock.package}";
 in
 {
   # Home Manager Settings
@@ -24,7 +27,6 @@ in
   # Import Program Configurations
   imports = [
     #inputs.hyprland.nixosModules.default
-    ../emoji.nix
     ../fastfetch
     ../hypr.nix
     ../neovim.nix
@@ -33,20 +35,23 @@ in
     ../waybar.nix
     ../departure.nix
     ../albert.nix
+    ../swayosd.nix
   ];
 
-  home.file.".config/swappy/config".text = ''
-    [Default]
-    save_dir=/home/${username}/Pictures/Screenshots
-    save_filename_format=swappy-%Y%m%d-%H%M%S.png
-    show_panel=false
-    line_size=5
-    text_size=20
-    text_font=Ubuntu
-    paint_mode=brush
-    early_exit=true
-    fill_shape=false
-  '';
+  programs.swappy = {
+    enable = true;
+    settings.Default = {
+      save_dir = "/home/${username}/Pictures/Screenshots";
+      save_filename_format = "swappy-%Y%m%d-%H%M%S.png";
+      show_panel = false;
+      line_size = 5;
+      text_size = 20;
+      text_font = "Ubuntu";
+      paint_mode = "brush";
+      early_exit = true;
+      fill_shape = false;
+    };
+  };
 
   # Install & Configure Git
   programs.git = {
@@ -82,51 +87,56 @@ in
 
   # Scripts
   home.packages = [
-    (import ../../scripts/emopicker9000.nix { inherit pkgs; })
-    (import ../../scripts/task-waybar.nix { inherit pkgs; })
     (import ../../scripts/squirtle.nix { inherit pkgs; })
-    (import ../../scripts/nvidia-offload.nix { inherit pkgs; })
-    (import ../../scripts/wallsetter.nix {
-      inherit pkgs;
-      inherit username;
-    })
+    (import ../../scripts/wallsetter.nix { inherit pkgs; })
     (import ../../scripts/web-search.nix { inherit pkgs; })
-    (import ../../scripts/rofi-launcher.nix { inherit pkgs; })
     (import ../../scripts/screenshootin.nix { inherit pkgs; })
-    (import ../../scripts/sleep-mode.nix { inherit pkgs; })
-    (import ../../scripts/wake-mode.nix { inherit pkgs; })
-    (import ../../scripts/list-hypr-bindings.nix {
+    sleepMode
+    wakeMode
+    (import ../../scripts/cliphist-pick.nix {
       inherit pkgs;
-      inherit host;
+      cliphist = config.services.cliphist.package;
+      albert = rice.albert.widgetsboxmodel;
     })
     (import ../../scripts/move-to-empty-workspace.nix { inherit pkgs; })
     (import ../../scripts/new-workspace-on-monitor.nix { inherit pkgs; })
     (import ../../scripts/fix-monitor-transforms.nix { inherit pkgs; })
     (import ../../scripts/scatter-app-windows.nix { inherit pkgs; })
     (import ../../scripts/scatter-app-to-empty-monitors.nix { inherit pkgs; })
+    (import ../../scripts/hypr-session.nix {
+      inherit pkgs;
+      inherit (variables) browser;
+      ignoredClasses = map (d: d.class) (import ../../scripts/dropdowns.nix { inherit pkgs lib config rice; });
+    })
   ];
 
   services = {
     hypridle = {
+      enable = true;
       settings = {
         general = {
-          after_sleep_cmd = "wake-mode";
+          after_sleep_cmd = lib.getExe wakeMode;
           ignore_dbus_inhibit = false;
-          lock_cmd = "hyprlock";
+          lock_cmd = lockCmd;
           };
         listener = [
           {
             timeout = 900;
-            on-timeout = "hyprlock";
+            on-timeout = lockCmd;
           }
           {
             timeout = 1200;
-            on-timeout = "sleep-mode";
-            on-resume = "wake-mode";
+            on-timeout = lib.getExe sleepMode;
+            on-resume = lib.getExe wakeMode;
           }
         ];
       };
     };
+    cliphist = {
+      enable = true;
+      allowImages = true;
+    };
+    hyprpolkitagent.enable = true;
   };
 
   programs = {
@@ -140,5 +150,8 @@ in
     home-manager.enable = true;
   };
 
-  stylix.targets.fish.enable = true;
+  # The NixOS-level stylix target already themes fish for every user.
+  stylix.targets.fish.enable = false;
+  # Rofi is not enabled; stylix's rofi module still sets the renamed programs.rofi.font.
+  stylix.targets.rofi.enable = false;
 } 

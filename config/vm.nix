@@ -1,7 +1,6 @@
 {
-  config,
   pkgs,
-  lib,
+  username,
   ...
 }: {
   # Enable virtualization services
@@ -20,13 +19,9 @@
       enable = true;
     };
   };
-  
-  services.spice-vdagentd.enable = true;
-  services.spice-webdavd.enable = true;
 
   # Required system packages for VM management
   environment.systemPackages = with pkgs; [
-    virt-manager
     virt-viewer
     virtiofsd
     spice
@@ -39,21 +34,21 @@
   ];
 
   # Add user to required groups
-  users.groups.libvirtd.members = [ "root" config.users.users.${config.users.users.axchi.name}.name ];
-  users.groups.kvm.members = [ "root" config.users.users.${config.users.users.axchi.name}.name ];
+  users.groups.libvirtd.members = [ "root" username ];
+  users.groups.kvm.members = [ "root" username ];
 
   # Enable dconf - required for saving virt-manager settings
   programs.dconf.enable = true;
 
   # Enable IOMMU
+  # AMD-Vi is on by default; amd_iommu has no "on" value
   boot.kernelParams = [
-    "amd_iommu=on"  # Use intel_iommu=on if you have an Intel CPU
     "vfio-pci.ids=10de:2786,10de:22bc"  # NVIDIA RTX 4070 GPU and its audio controller
     #"video=efifb:off"  # Disable EFI framebuffer to prevent conflicts
   ];
 
   boot.kernelModules = [
-    "kvm-amd" "kvm-intel"
+    "kvm-amd"
   ];
 
   # Load VFIO related modules

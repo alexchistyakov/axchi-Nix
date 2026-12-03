@@ -27,7 +27,7 @@ in
     calculator_qalculate.enabled = true;
     chromium = {
       enabled = true;
-      profile_path = "${homeDirectory}/.config/BraveSoftware/Brave-Browser/Default";
+      profile_path = "${homeDirectory}/.config/google-chrome/Default";
     };
     clipboard.enabled = false;
     docs.enabled = true;

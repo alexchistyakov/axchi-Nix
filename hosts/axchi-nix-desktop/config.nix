@@ -11,7 +11,6 @@
 {
   imports = [
     ./hardware.nix
-    ./users.nix
     ../../config/core/system.nix
     ../../config/vm.nix
     ../../config/webcam.nix
@@ -19,9 +18,6 @@
 
   # ===== Hardware-specific kernel modules / params =====
   boot.kernelModules = [
-    "vfio_pci"
-    "vfio"
-    "vfio_iommu_type1"
     "i2c-dev"
   ];
 
@@ -41,7 +37,6 @@
   # ===== GPU / driver tailoring =====
   drivers.amdgpu = {
     enable = true;
-    enableVulkan = true;
     enableOpenCL = true;
     optimizePerformance = true;
   };
@@ -56,15 +51,6 @@
   };
   drivers.intel.enable = false;
 
-  # ===== Work VPN (Talkoot, Entra ID) =====
-  # Profile lives outside the repo because it contains the gateway's server secret.
-  local.azure-vpn-client = {
-    enable = true;
-    profileFile = "/home/${username}/.config/azure-vpn/talkoot.xml";
-    profileName = "talkoot.xml";
-    profileUsers = [ username ];
-  };
-
   # ===== CPU vendor microcode =====
   hardware.cpu.amd.updateMicrocode = true;
 
@@ -73,11 +59,7 @@
 
   # ===== Peripherals / motherboard =====
   hardware.i2c.enable = true;
-  hardware.logitech.wireless = {
-    enable = true;
-    enableGraphical = true;
-  };
-  services.udev.packages = [ pkgs.openrgb ];
+  hardware.logitech.wireless.enable = true;
   services.hardware.openrgb = {
     enable = true;
     motherboard = "amd";

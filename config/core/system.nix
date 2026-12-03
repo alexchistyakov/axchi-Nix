@@ -11,7 +11,7 @@
 }:
 let
   variables = import ../../hosts/${host}/variables.nix;
-  inherit (variables) keyboardLayout;
+  inherit (variables) keyboardLayout gitUsername;
   rice = import ../../rice { inherit lib config username pkgs variables riceName; };
 in
 {
@@ -27,7 +27,6 @@ in
     ../../modules/azure-vpn-client.nix
   ];
 
-  nixpkgs.config.allowBroken = true;
   nixpkgs.config.cudaSupport = true;
   nixpkgs.config.allowUnfree = true;
 
@@ -37,10 +36,6 @@ in
     kernelModules = [
       "v4l2loopback"
     ];
-    initrd = {
-      verbose = false;
-      systemd.enable = true;
-    };
     kernelParams = [
       "quiet"
       "loglevel=3"
@@ -106,6 +101,23 @@ in
   };
 
   users.mutableUsers = true;
+  users.users.${username} = {
+    homeMode = "755";
+    isNormalUser = true;
+    description = gitUsername;
+    extraGroups = [
+      "networkmanager"
+      "wheel"
+      "libvirtd"
+      "scanner"
+      "lp"
+      "video"
+      "gdm"
+      "gamemode"
+    ];
+    shell = pkgs.bash;
+    ignoreShellProgramCheck = true;
+  };
 
   environment.variables = {
     AXCHIOS_VERSION = "0.0.1";
@@ -113,18 +125,10 @@ in
     NIXOS_OZONE_WL = "1";
   };
 
+  # The Hyprland module adds its own portal and portals.conf
   xdg.portal = {
     enable = true;
-    wlr.enable = false;
-    extraPortals = [
-      pkgs.xdg-desktop-portal-gtk
-      pkgs.xdg-desktop-portal
-    ];
-    configPackages = [
-      pkgs.xdg-desktop-portal-gtk
-      pkgs.xdg-desktop-portal-hyprland
-      pkgs.xdg-desktop-portal
-    ];
+    extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
   };
 
   services = {
@@ -135,20 +139,11 @@ in
         variant = "";
       };
     };
-    xrdp = {
-      enable = true;
-      defaultWindowManager = "startplasma-x11";
-      openFirewall = true;
-    };
-    gnome.gnome-remote-desktop.enable = true;
     displayManager = {
       autoLogin = {
         enable = true;
         user = "${username}";
       };
-      sessionPackages = [
-        inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland
-      ];
       defaultSession = "hyprland";
     };
     smartd = {
@@ -193,13 +188,8 @@ in
     };
     blueman.enable = true;
     tailscale.enable = true;
-  };
-
-  systemd.services.flatpak-repo = {
-    path = [ pkgs.flatpak ];
-    script = ''
-      flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-    '';
+    # Lets the video group write backlight brightness for swayosd
+    udev.packages = [ pkgs.swayosd ];
   };
 
   hardware = {
@@ -217,6 +207,10 @@ in
       enable32Bit = true;
     };
   };
+
+  # Neither host has disk swap; oomd needs a slice to watch or it never acts
+  zramSwap.enable = true;
+  systemd.oomd.enableUserSlices = true;
 
   security.rtkit.enable = true;
   security.polkit.enable = true;
@@ -236,13 +230,11 @@ in
       }
     })
   '';
-  security.pam.services.swaylock.text = ''
-    auth include login
-  '';
+  # hyprlock authenticates against /etc/pam.d/hyprlock
+  security.pam.services.hyprlock = { };
 
   nix = {
     settings = {
-      auto-optimise-store = true;
       experimental-features = [
         "nix-command"
         "flakes"
@@ -252,11 +244,8 @@ in
       cores = 0;
       max-jobs = "auto";
     };
-    gc = {
-      automatic = true;
-      dates = "weekly";
-      options = "--delete-older-than 7d";
-    };
+    # Scheduled instead of auto-optimise-store, which hardlinks during every build
+    optimise.automatic = true;
   };
 
   console.keyMap = "${keyboardLayout}";

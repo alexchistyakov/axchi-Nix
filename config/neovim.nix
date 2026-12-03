@@ -1,8 +1,9 @@
-{ pkgs, inputs, ... }:
+{ pkgs, ... }:
 let
-  finecmdline = pkgs.vimUtils.buildVimPlugin {
-    name = "fine-cmdline";
-    src = inputs.fine-cmdline;
+  # Installed under pack/*/opt and loaded by lz.n specs in config/nvim/plugins
+  lazy = plugin: {
+    inherit plugin;
+    optional = true;
   };
 in
 {
@@ -20,7 +21,6 @@ in
         lua-language-server
         gopls
         xclip
-        wl-clipboard
         luajitPackages.lua-lsp
         nil
         rust-analyzer
@@ -30,42 +30,54 @@ in
         marksman
       ];
       plugins = with pkgs.vimPlugins; [
+        lz-n
         alpha-nvim
         auto-session
         bufferline-nvim
         dressing-nvim
         indent-blankline-nvim
         nui-nvim
-        finecmdline
+        fine-cmdline-nvim
         nvim-treesitter.withAllGrammars
         lualine-nvim
-        nvim-autopairs
         nvim-web-devicons
-        nvim-cmp
         nvim-surround
         nvim-lspconfig
-        cmp-nvim-lsp
-        cmp-buffer
-        luasnip
-        cmp_luasnip
-        friendly-snippets
-        lspkind-nvim
         comment-nvim
         nvim-ts-context-commentstring
         plenary-nvim
         neodev-nvim
-        luasnip
-        telescope-nvim
         todo-comments-nvim
-        nvim-tree-lua
-        telescope-fzf-native-nvim
         vim-tmux-navigator
+        (lazy nvim-cmp)
+        (lazy nvim-autopairs)
+        (lazy cmp-nvim-lsp)
+        (lazy cmp-buffer)
+        (lazy cmp-path)
+        (lazy luasnip)
+        (lazy cmp_luasnip)
+        (lazy friendly-snippets)
+        (lazy lspkind-nvim)
+        (lazy telescope-nvim)
+        (lazy telescope-fzf-native-nvim)
+        (lazy nvim-tree-lua)
       ];
       extraConfig = ''
         set noemoji
         nnoremap : <cmd>FineCmdline<CR>
       '';
       initLua = ''
+        vim.loader.enable()
+        vim.g.lz_n = {
+          -- packadd skips after/plugin once startup is over, and the cmp sources register there
+          load = function(name)
+            vim.cmd.packadd(name)
+            local scripts = vim.fn.globpath(vim.o.packpath, "pack/*/opt/" .. name .. "/after/plugin/**/*.{vim,lua}", false, true)
+            for _, script in ipairs(scripts) do
+              vim.cmd.source(script)
+            end
+          end,
+        }
         ${builtins.readFile ./nvim/options.lua}
         ${builtins.readFile ./nvim/keymaps.lua}
         ${builtins.readFile ./nvim/plugins/alpha.lua}
@@ -82,7 +94,7 @@ in
         require("ibl").setup()
         require("bufferline").setup{}
         require("lualine").setup({
-          icons_enabled = true,
+          options = { icons_enabled = true },
         })
       '';
     };

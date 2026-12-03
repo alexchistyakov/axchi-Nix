@@ -4,6 +4,7 @@
   host,
   config,
   pkgs,
+  inputs,
   riceName,
   ...
 }:
@@ -14,8 +15,13 @@ let
     browser
     terminal
     extraMonitorSettings
+    workspaceRules
+    primaryMonitor
+    startupApps
     keyboardLayout;
   rice = import ../rice { inherit lib config username pkgs variables riceName; };
+  hyprlandPkgs = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system};
+  dropdowns = import ../scripts/dropdowns.nix { inherit pkgs lib config rice; };
   modifier = "SUPER";
 
   # Hyprland >= 0.57 only reads a Lua config. home-manager renders every
@@ -36,6 +42,31 @@ let
   moveDir = dir: "hl.dsp.window.move({ direction = ${toLua dir} })";
 
   mod = keys: "${modifier} + ${keys}";
+
+  # swayosd draws on every monitor unless told which one, so every OSD goes
+  # through here instead of swayosd's libinput backend (which can't pick one).
+  osd = args: ''
+    function()
+      local m = hl.get_monitor_at_cursor()
+      local monitor = m ~= nil and (" --monitor " .. m.name) or ""
+      hl.dispatch(hl.dsp.exec_cmd("swayosd-client" .. monitor .. " ${args}"))
+    end'';
+
+  osdKeys = {
+    XF86AudioRaiseVolume = "--output-volume +5";
+    XF86AudioLowerVolume = "--output-volume -5";
+    XF86AudioMute = "--output-volume mute-toggle";
+    XF86MonBrightnessDown = "--brightness -5";
+    XF86MonBrightnessUp = "--brightness +5";
+  };
+
+  # The client reads the LED, which only flips once the key is down, so these
+  # fire on release. An active lock counts as a held modifier, hence ignore_mods.
+  osdLockKeys = {
+    Caps_Lock = "--caps-lock";
+    Num_Lock = "--num-lock";
+    Scroll_Lock = "--scroll-lock";
+  };
 
   # hl.env(name, value)
   env = name: value: { _args = [ name value ]; };
@@ -62,15 +93,23 @@ with lib;
 {
   wayland.windowManager.hyprland = lib.mkForce {
     enable = true;
+    # Same builds as programs.hyprland, so hyprctl on PATH and the portal match
+    # the running compositor instead of nixpkgs' release.
+    package = hyprlandPkgs.hyprland;
+    portalPackage = hyprlandPkgs.xdg-desktop-portal-hyprland;
     xwayland.enable = true;
-    systemd.enable = true;
+    systemd = {
+      enable = true;
+      # Imported before hyprland-session.target starts, so its services see the full session env.
+      variables = [ "--all" ];
+    };
     configType = "lua";
 
     settings = {
       # Environment variables
       env = [
         (env "NIXOS_OZONE_WL" "1")
-        (env "NIXPKGS_ALLOW_U4FREE" "1")
+        (env "NIXPKGS_ALLOW_UNFREE" "1")
         #(env "LIBVA_DRIVER_NAME" "nvidia")
         (env "XDG_SESSION_TYPE" "wayland")
         #(env "GBM_BACKEND" "nvidia-drm")
@@ -91,29 +130,54 @@ with lib;
         (env "__GL_THREADED_OPTIMIZATIONS" "1")
       ];
 
+      on = [
       # Startup commands (replaces exec-once)
-      on = {
+      {
         _args = [
           "hyprland.start"
           (lua ''
             function()
+              -- Focusing a monitor leaves the pointer where it was, and hypr-session's
+              -- prompt opens on the monitor under the pointer, so warp it too.
+              local primary = hl.get_monitor(${toLua primaryMonitor})
+              if primary ~= nil then
+                -- width/height are the unrotated mode size
+                local w, h = primary.width / primary.scale, primary.height / primary.scale
+                if primary.transform % 2 == 1 then w, h = h, w end
+                hl.dispatch(hl.dsp.focus({ monitor = ${toLua primaryMonitor} }))
+                hl.dispatch(hl.dsp.cursor.move({ x = primary.x + w / 2, y = primary.y + h / 2 }))
+              end
               hl.exec_cmd("hyprlock")
-              hl.exec_cmd("dbus-update-activation-environment --systemd --all")
-              hl.exec_cmd("systemctl --user import-environment QT_QPA_PLATFORMTHEME WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
               hl.exec_cmd("waybar")
               hl.exec_cmd("dunst")
               hl.exec_cmd("nm-applet --indicator")
-              hl.exec_cmd("lxqt-policykit-agent")
               hl.exec_cmd("albert")
-              hl.exec_cmd("hyprpaper")
               hl.exec_cmd("departure daemon")
               hl.exec_cmd("fix-monitor-transforms")
+              ${concatMapStrings (cmd: "hl.exec_cmd(${toLua cmd})\n") startupApps}
             end'')
         ];
-      };
+      }
+      # A window mapped straight onto a hidden workspace isn't marked suspended
+      # until it moves, so dropdowns open on a boot workspace and move from there.
+      {
+        _args = [
+          "window.open"
+          (lua ''
+            function(w)
+              local parked = ${toLua (listToAttrs (map (d: nameValuePair d.class "special:${d.name}") dropdowns))}
+              local target = parked[w.class]
+              if target ~= nil then
+                hl.dispatch(hl.dsp.window.move({ window = "address:" .. w.address, workspace = target, follow = false }))
+              end
+            end'')
+        ];
+      }
+      ];
 
       # Monitor configuration
       monitor = extraMonitorSettings;
+      workspace_rule = workspaceRules;
 
       config = {
         general = rice.hyprland.general;
@@ -157,19 +221,23 @@ with lib;
       animation = rice.hyprland.animation;
 
       window_rule = rice.hyprland.window_rule ++ [
-        { match.class = "^(steam)$"; center = true; }
         { match.class = "^(nm-connection-editor)$"; float = true; }
-        { match.class = "^(blueman-manager)$"; float = true; }
         { match.class = "^(swayimg)$"; float = true; }
         { match.class = "^(vlc)$"; float = true; }
         { match.class = "^(Viewnior)$"; float = true; }
-        { match.class = "^(pavucontrol)$"; float = true; }
         { match.class = "^(nwg-look)$"; float = true; }
         { match.class = "^(qt5ct)$"; float = true; }
         { match.class = "^(mpv)$"; float = true; }
         { match.class = "^(zoom)$"; float = true; }
+        # hypr-session centers and sizes it on the focused monitor once it maps.
         {
-          match.title = "(VNC Viewer: Connection Details)";
+          match.class = "^(hypr-session-prompt)$";
+          float = true;
+          dim_around = true;
+        }
+        {
+          match = { class = "^(Vncviewer)$"; title = "^(TigerVNC)$"; };
+          float = true;
           dim_around = true;
           center = true;
           stay_focused = true;
@@ -187,13 +255,15 @@ with lib;
         }
         { match.title = "(Albert)"; xray = true; no_dim = true; }
         { match.title = "^(Albert)$"; no_shadow = true; }
-        { match.class = "^(swaync)$"; opacity = "1.0 1.0"; }
-        { match.class = "^(Dunst)$"; rounding = 15; no_shadow = false; }
+        # Only cliphist-pick runs wofi as a normal window; the rest stay layer surfaces.
         {
-          match.class = "(nmtui)";
+          match.class = "^(wofi)$";
           float = true;
-          move = "monitor_w*0.7 monitor_h*0.05";
-          size = "monitor_w*0.25 monitor_h*0.4";
+          center = true;
+          dim_around = true;
+          xray = true;
+          no_dim = true;
+          rounding = rice.albert.widgetsboxmodel.window_border_radius;
         }
         {
           match = { class = "^(.virt-manager-wrapped)$"; title = "^(Virtual Machine Manager)$"; };
@@ -205,15 +275,16 @@ with lib;
           match = { class = "^(virt-viewer)$"; title = "^(MicroWin11 on QEMU/KVM)$"; };
           fullscreen = true;
         }
-
-        # Fix for Steam dropdowns
-        { match = { class = "^(steam)$"; title = "^((?!Steam).)*$"; }; stay_focused = true; }
-
         # Fix for app popups to stay at cursor
         { match.class = "^(xdg-desktop-portal)$"; move = atCursorOnscreen; }
         { match.class = "^(xdg-desktop-portal-gtk)$"; move = atCursorOnscreen; }
         { match.class = "^(.*?)(.exe)$"; move = atCursorOnscreen; }
-      ];
+      ]
+      ++ map (d: {
+        match.class = "^(${escapeRegex d.class})$";
+        float = true;
+        workspace = "special:${d.name}-boot silent";
+      }) dropdowns;
 
       layer_rule = rice.hyprland.layer_rule ++ [
         #{ match.namespace = "waybar"; blur = true; }
@@ -264,7 +335,20 @@ with lib;
         (bind (mod "E") (exec "thunar"))
         (bind (mod "M") (exec "spotify"))
         (bind (mod "V") (exec "vncviewer"))
-        (bind (mod "Q") "hl.dsp.window.close()")
+        (bind (mod "SHIFT + V") (exec "cliphist-pick"))
+        # Resurfaced notifications have no timeout (sticky_history); Escape still reaches the focused app.
+        (bindWith { non_consuming = true; } "escape" (exec "dunstctl close-all"))
+        # Dropdown apps are kept running, so hide them instead of closing them
+        (bind (mod "Q") ''
+          function()
+            local dropdowns = ${toLua (listToAttrs (map (d: nameValuePair d.class "${d.name}-dropdown") dropdowns))}
+            local w = hl.get_active_window()
+            if w ~= nil and dropdowns[w.class] ~= nil then
+              hl.dispatch(hl.dsp.exec_cmd(dropdowns[w.class]))
+            else
+              hl.dispatch(hl.dsp.window.close())
+            end
+          end'')
         (bind (mod "P") "hl.dsp.window.pseudo()")
         (bind (mod "SHIFT + J") ''hl.dsp.layout("togglesplit")'')
         (bind (mod "F") "hl.dsp.window.fullscreen()")
@@ -295,22 +379,39 @@ with lib;
             hl.dispatch(hl.dsp.window.cycle_next())
             hl.dispatch(hl.dsp.window.bring_to_top())
           end'')
-        (bind "XF86AudioRaiseVolume" (exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"))
-        (bind "XF86AudioLowerVolume" (exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"))
-        (bind "XF86AudioMute" (exec "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
         (bind "XF86AudioPlay" (exec "playerctl play-pause"))
         (bind "XF86AudioPause" (exec "playerctl play-pause"))
         (bind "XF86AudioNext" (exec "playerctl next"))
         (bind "XF86AudioPrev" (exec "playerctl previous"))
-        (bind "XF86MonBrightnessDown" (exec "brightnessctl set 5%-"))
-        (bind "XF86MonBrightnessUp" (exec "brightnessctl set +5%"))
 
         # Mouse binds (replaces bindm)
         (mouseBind (mod "mouse:272") "hl.dsp.window.drag()")
         (mouseBind (mod "mouse:273") "hl.dsp.window.resize()")
-      ];
+      ]
+      ++ mapAttrsToList (key: args: bind key (osd args)) osdKeys
+      ++ mapAttrsToList (key: args: bindWith {
+        release = true;
+        ignore_mods = true;
+        non_consuming = true;
+      } key (osd args)) osdLockKeys;
     };
   };
+
+  home.packages = map (d: d.package) dropdowns;
+
+  systemd.user.services = listToAttrs (map (d: nameValuePair "dropdown-${d.name}" {
+    Unit = {
+      Description = "${d.name} dropdown";
+      PartOf = [ config.wayland.systemd.target ];
+      After = [ config.wayland.systemd.target ];
+    };
+    Service = {
+      ExecStart = d.command;
+      Restart = "always";
+      RestartSec = 1;
+    };
+    Install.WantedBy = [ config.wayland.systemd.target ];
+  }) dropdowns);
 
   services.hyprpaper = {
     enable = true;

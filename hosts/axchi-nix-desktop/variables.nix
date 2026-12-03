@@ -1,4 +1,4 @@
-{
+rec {
   # Git Configuration ( For Pulling Software Repos )
   gitUsername = "alex_chistyakov";
   gitEmail = "ax.chistyakov@gmail.com";
@@ -19,6 +19,23 @@
     { output = "desc:Samsung Electric Company LF27T35 HCNRA17146"; mode = "1920x1080@60"; position = "3840x1201"; scale = 1; transform = 1; }
   ];
 
+  # Focused (with the cursor) at login
+  primaryMonitor = "desc:Samsung Electric Company Odyssey G8 HCNX101674";
+
+  # Each entry becomes an hl.workspace_rule({ ... }) call.
+  workspaceRules = [
+    { workspace = "1"; monitor = "desc:Samsung Electric Company LF27T450F HCNY201361"; default = true; }
+    { workspace = "2"; monitor = "desc:Samsung Electric Company Odyssey G8 HCNX101674"; default = true; }
+    { workspace = "3"; monitor = "desc:Samsung Electric Company C32R50x H1AK500000"; default = true; }
+    { workspace = "4"; monitor = "desc:Samsung Electric Company LF27T35 HCNRA17146"; default = true; }
+    { workspace = "5"; monitor = "desc:Samsung Electric Company Odyssey G8 HCNX101674"; }
+    { workspace = "6"; monitor = "desc:Samsung Electric Company Odyssey G8 HCNX101674"; }
+  ];
+
+  # Run once after login, after the base session services.
+  # Restores the last saved session (falling back to work-setup) and keeps saving it.
+  startupApps = [ "hypr-session autostart work-setup" ];
+
   # Waybar Settings
   clock24h = false;
 
@@ -30,5 +47,5 @@
 
   # Hyprlock Settings
   hyprlockInputSize = "250, 50"; # Standard input field size
-  hyprlockMonitor = "desc:Samsung Electric Company Odyssey G8 HCNX101674"; # Primary desktop display
+  hyprlockMonitor = primaryMonitor;
 }

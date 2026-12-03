@@ -11,7 +11,6 @@
 {
   imports = [
     ./hardware.nix
-    ./users.nix
     ../../config/core/system.nix
   ];
 

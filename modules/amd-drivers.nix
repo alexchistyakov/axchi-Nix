@@ -7,7 +7,6 @@ in
   options.drivers.amdgpu = {
     enable = mkEnableOption "Enable AMD Drivers";
     enableCompute = mkEnableOption "Enable AMD GPU compute capabilities";
-    enableVulkan = mkEnableOption "Enable Vulkan support (including 32-bit)";
     enableOpenCL = mkEnableOption "Enable OpenCL support";
     optimizePerformance = mkEnableOption "Enable performance optimizations";
   };

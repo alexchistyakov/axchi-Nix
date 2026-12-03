@@ -3,19 +3,20 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    home-manager.url = "github:nix-community/home-manager/master";
+    home-manager = {
+      url = "github:nix-community/home-manager/master";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
-    hyprland = {
-      url = "github:hyprwm/Hyprland/main";
+    # Keeps its own nixpkgs so hyprland.cachix.org has the builds
+    hyprland.url = "github:hyprwm/Hyprland/main";
+    stylix = {
+      url = "github:nix-community/stylix";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
-    hyprland-qt-support = {
-      url = "github:hyprwm/hyprland-qt-support";
-    };
-    home-manager.inputs.nixpkgs.follows = "nixpkgs";
-    stylix.url = "github:danth/stylix";
-    fine-cmdline = {
-      url = "github:VonHeikemen/fine-cmdline.nvim";
-      flake = false;
+    nix-index-database = {
+      url = "github:nix-community/nix-index-database";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
     departure = {
       url = "github:alexchistyakov/departure";
@@ -24,16 +25,24 @@
   };
 
   outputs =
-    { nixpkgs, home-manager, hyprland, hyprland-qt-support, ... }@inputs:
+    { nixpkgs, home-manager, hyprland, ... }@inputs:
     let
       username = "axchi";
       system = "x86_64-linux";
-      pkgs = import nixpkgs { inherit system; };
+      pkgs = import nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+      };
 
       hosts = [
         "axchi-nix-desktop"
         "axchi-nix-laptop"
       ];
+
+      # Private, gitignored config (./work). Flakes only see git-tracked files, so it
+      # is read from the working tree, which requires --impure (fr/fu pass it).
+      workModule = /home/${username}/axchios/work;
+      hasWork = builtins ? currentSystem && builtins.pathExists workModule;
 
       # Every subdirectory of ./rice is a selectable rice theme
       rices = builtins.attrNames (
@@ -46,12 +55,9 @@
           inherit inputs username host riceName;
         };
         modules = [
-          ({ ... }: {
-            nixpkgs.config.allowUnfree = true;
-          })
           ./hosts/${host}/config.nix
           inputs.stylix.nixosModules.stylix
-          hyprland.nixosModules.default
+          inputs.nix-index-database.nixosModules.default
           home-manager.nixosModules.home-manager
           {
             home-manager.extraSpecialArgs = {
@@ -61,7 +67,7 @@
             home-manager.backupFileExtension = "backup";
             home-manager.users.${username} = import ./config/core/home.nix;
           }
-        ];
+        ] ++ nixpkgs.lib.optional hasWork workModule;
       };
     in
     {
