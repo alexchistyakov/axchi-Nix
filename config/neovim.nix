@@ -83,6 +83,7 @@ in
         ${builtins.readFile ./nvim/plugins/alpha.lua}
         ${builtins.readFile ./nvim/plugins/autopairs.lua}
         ${builtins.readFile ./nvim/plugins/auto-session.lua}
+        ${builtins.readFile ./nvim/plugins/hot-exit.lua}
         ${builtins.readFile ./nvim/plugins/comment.lua}
         ${builtins.readFile ./nvim/plugins/cmp.lua}
         ${builtins.readFile ./nvim/plugins/lsp.lua}

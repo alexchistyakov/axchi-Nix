@@ -1,8 +1,10 @@
 local auto_session = require("auto-session")
 
 auto_session.setup({
-  auto_restore_enabled = false,
-  auto_session_suppress_dirs = { "~/", "~/Dev/", "~/Downloads", "~/Documents", "~/Desktop/" },
+  -- `nvim` or `nvim <dir>` reopens that directory's files; hot-exit.lua brings back their unsaved edits
+  auto_restore = true,
+  suppressed_dirs = { "~/", "~/Dev/", "~/Downloads", "~/Documents", "~/Desktop/" },
+  bypass_save_filetypes = { "alpha" },
 })
 
 local keymap = vim.keymap
