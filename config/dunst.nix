@@ -5,8 +5,9 @@
     enable = true;
     settings = lib.mkForce {
       global = {
-        monitor = 2; # MOVE TO HOST CONFIG
-        follow = "none"; # MOVE MOST OF THIS TO RICE
+        # On Wayland this leaves the output to Hyprland, which uses the focused
+        # monitor; with follow_mouse that's the one under the cursor.
+        follow = "mouse"; # MOVE MOST OF THIS TO RICE
         width = 500;
         height = "(0,500)";
         origin = "top-center";

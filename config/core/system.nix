@@ -119,6 +119,11 @@ in
     ignoreShellProgramCheck = true;
   };
 
+  # At boot the dconf step runs on a throwaway bus with no XDG_RUNTIME_DIR, so GIO
+  # starts gvfs there and its FUSE daemon mounts ~/.gvfs, then dies with the bus and
+  # leaves a dead mount that breaks file managers ("Connection refused").
+  systemd.services."home-manager-${username}".environment.GIO_USE_VFS = "local";
+
   environment.variables = {
     AXCHIOS_VERSION = "0.0.1";
     AXCHIOS = "true";
